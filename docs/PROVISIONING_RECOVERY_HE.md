@@ -57,19 +57,15 @@
 הבדיקות אינן יוצרות משאבי ענן אמיתיים ואינן מאמתות חיוב או זכאות Free אצל ספק.
 
 
-## מניעת Execute מקביל (Atomic Workflow Claim)
+## מניעת Execute מקביל (Atomic Business Claim)
 
-כל הפעלת Execute רוכשת claim בלעדי לפי מזהה workflow לפני טעינת מצב התהליך או ביצוע Preflight/כתיבה. claim מוחזק לאורך כל ההקמה ומשתחרר בבלוק `finally` גם כאשר הפעולה נכשלת.
+כל הפעלת Execute רוכשת claim בלעדי לפי **business slug** יציב לפני טעינת מצב התהליך או ביצוע Preflight/כתיבה. הנעילה מוחזקת לאורך כל ההקמה ומשתחררת בבלוק `finally` גם כאשר הפעולה נכשלת.
 
-- כאשר `DATABASE_URL` מוגדר: נעשה שימוש ב־PostgreSQL session-level advisory lock עם `pg_try_advisory_lock(hashtextextended(workflow_id, 0))`. החיבור מוגדר `autocommit` כדי שלא יישאר idle transaction בזמן המתנה ל־API חיצוני. אם lock תפוס, Execute נוסף נדחה ללא שינוי מצב וללא קריאה לספק.
-- במצב קובצי local: נרכש OS file lock על קובץ lock פרטי תחת תיקיית runs. נעילת מערכת ההפעלה משתחררת גם כאשר התהליך מסתיים באופן לא צפוי; קובץ ה־lock עצמו אינו מכיל נתוני לקוח או סוד.
-- הנעילה היא לפי workflow_id; תהליכים עבור מזהים שונים אינם חוסמים זה את זה.
+- ה־slug הוא מפתח הנעילה; `plan_id` ו־`workflow_id` משמשים לזיהוי תוכנית/רשומת מצב, ואינם מפתח הנעילה בפועל. המימוש מעביר את ה־slug ל־`WorkflowStateStore.claim(...)`.
+- כאשר `DATABASE_URL` מוגדר: נעשה שימוש ב־PostgreSQL session-level advisory lock עם `pg_try_advisory_lock(hashtextextended(lock_key, 0))`, כאשר `lock_key` הוא business slug. החיבור מוגדר `autocommit` כדי שלא יישאר idle transaction בזמן המתנה ל־API חיצוני. אם lock תפוס, Execute נוסף נדחה ללא שינוי מצב וללא קריאה לספק.
+- במצב קובצי local: נרכש OS file lock על קובץ lock פרטי תחת תיקיית runs, שנגזר ממפתח הנעילה (business slug). נעילת מערכת ההפעלה משתחררת גם כאשר התהליך מסתיים באופן לא צפוי; קובץ ה־lock עצמו אינו מכיל נתוני לקוח או סוד.
+- תוכניות שונות לאותו slug נחסמות זו מול זו, גם כאשר ה־plan_id שלהן שונה. עסקים עם slug שונה אינם נחסמים.
 - הכשל ברכישת claim הוא fail-closed: לא מתבצע ניסיון לטעון או לשנות workflow, ולא נשלחות בקשות יצירה.
-- PostgreSQL advisory lock הוא session-scoped ואינו מבטיח Exactly-Once מול ספקי ענן. הוא מונע שני Execute מקבילים באותו זמן; מנגנון create-intent וההתאוששות הספקית נשארים אחראים לתוצאות עמומות לאחר קריסה.
+- PostgreSQL advisory lock הוא session-scoped ואינו מבטיח Exactly-Once מול ספקי ענן. הוא מונע שני Execute מקבילים לאותו עסק באותו זמן; מנגנון create-intent וההתאוששות הספקית נשארים אחראים לתוצאות עמומות לאחר קריסה.
 
-בדיקות regression מכסות claim מקומי בלעדי ושחרורו, וכן את מסלול advisory lock של PostgreSQL כולל busy-state ושחרור נעילה.
-
-
-### Scope הנעילה: business slug
-
-ה־claim של Execute חייב להשתמש ב־business slug יציב לפני `plan_id`. `plan_id` הוא מזהה של תוכנית/ניסיון תכנון ועלול להשתנות כאשר המפתח מפיק Dry Run חדש לאותו עסק. נעילה לפי `plan_id` בלבד הייתה מאפשרת לשתי תוכניות שונות לאותו slug לרוץ במקביל ולנסות ליצור אותם משאבים. לכן ה־slug משמש מפתח נעילה; `plan_id` נשאר מזהה התיעוד וההתאוששות של התוכנית עצמה. עסק חדש עם slug אחר אינו נחסם.
+בדיקות regression מכסות claim מקומי בלעדי ושחרורו, advisory lock של PostgreSQL כולל busy-state ושחרור נעילה, וכן את בחירת ה־business slug כמפתח claim במקום plan_id זמני.
