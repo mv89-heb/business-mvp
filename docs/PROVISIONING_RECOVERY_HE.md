@@ -69,3 +69,10 @@
 - PostgreSQL advisory lock הוא session-scoped ואינו מבטיח Exactly-Once מול ספקי ענן. הוא מונע שני Execute מקבילים לאותו עסק באותו זמן; מנגנון create-intent וההתאוששות הספקית נשארים אחראים לתוצאות עמומות לאחר קריסה.
 
 בדיקות regression מכסות claim מקומי בלעדי ושחרורו, advisory lock של PostgreSQL כולל busy-state ושחרור נעילה, וכן את בחירת ה־business slug כמפתח claim במקום plan_id זמני.
+
+
+## Sanitizing provisioning errors before persistence
+
+Provider exceptions are treated as untrusted text. Before an error is saved in workflow state, the workflow redacts the in-memory admin password, runtime DATABASE_URL, values assembled for Render, and environment values whose names indicate secrets, tokens, passwords, API keys, private keys, credentials, or DSNs. It also redacts recognizable Bearer credentials, PostgreSQL connection strings, and sensitive query parameters, then caps the stored message length.
+
+This is defense-in-depth, not a guarantee that arbitrary provider error text can never contain a secret. Provider adapters should continue returning sanitized, structured error codes; raw request headers, response bodies, and secret values must never be added to audit details.
