@@ -33,17 +33,16 @@ def _redact_error_message(message, secret_values=()):
 
     safe = str(message or "")
     # Redact recognizable credential forms even when the exact value is unavailable.
-    safe = re.sub(r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", safe)
-    safe = re.sub(r"(?i)(postgres(?:ql)?://)[^\\s'\\\"]+", r"\\1[REDACTED]", safe)
+    safe = re.sub(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", safe)
+    safe = re.sub(r"(?i)(postgres(?:ql)?://)[^\s'\"<>]+", r"\1[REDACTED]", safe)
     safe = re.sub(
-        r"(?i)([?&](?:token|access_token|api[_-]?key|password|secret)=)[^&\\s]+",
-        r"\\1[REDACTED]", safe,
+        r"(?i)([?&](?:token|access_token|api[_-]?key|password|secret)=)[^&\s]+",
+        r"\1[REDACTED]", safe,
     )
     for value in secret_values:
         if isinstance(value, str) and len(value) >= 4:
             safe = safe.replace(value, "[REDACTED]")
     return safe[:500]
-
 
 class WorkflowStateStore:
     """Persist secret-free workflow state in Neon when configured, else use private local files."""
