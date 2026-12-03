@@ -21,7 +21,10 @@ def test_redacts_bearer_and_database_connection_strings():
     assert "[CREDENTIAL REDACTED]" in safe
     assert "[DATABASE CONNECTION REDACTED]" in safe
     assert "Authorization:" not in safe
-    WorkflowStateStore._safe_state("failed-workflow", {\n        "status": "failed", "step": "github_repository", "resources": {},\n        "history": [], "error": safe,\n    })
+    WorkflowStateStore._safe_state("failed-workflow", {
+        "status": "failed", "step": "github_repository", "resources": {},
+        "history": [], "error": safe,
+    })
 
 
 def test_redacts_sensitive_query_parameters_and_caps_length():
