@@ -33,8 +33,8 @@ def _redact_error_message(message, secret_values=()):
 
     safe = str(message or "")
     # Redact recognizable credential forms even when the exact value is unavailable.
-    safe = re.sub(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]", safe)
-    safe = re.sub(r"(?i)(postgres(?:ql)?://)[^\s'\"<>]+", r"\1[REDACTED]", safe)
+    safe = re.sub(r"(?i)(?:authorization\s*:\s*)?Bearer\s+[A-Za-z0-9._~+/-]+=*", "[CREDENTIAL REDACTED]", safe)
+    safe = re.sub(r"(?i)postgres(?:ql)?://[^\s'\"<>]+", "[DATABASE CONNECTION REDACTED]", safe)
     safe = re.sub(
         r"(?i)([?&](?:token|access_token|api[_-]?key|password|secret)=)[^&\s]+",
         r"\1[REDACTED]", safe,
@@ -1053,12 +1053,18 @@ class ProvisioningWorkflow:
                     "private_key", "database_url", "dsn", "credential",
                 )):
                     secret_values.append(value)
-            for runtime_name in ("database_uri", "render_env"):
-                runtime_value = locals().get(runtime_name)
-                if isinstance(runtime_value, str):
-                    secret_values.append(runtime_value)
-                elif isinstance(runtime_value, dict):
-                    secret_values.extend(runtime_value.values())
+            database_value = locals().get("database_uri")
+            if isinstance(database_value, str):
+                secret_values.append(database_value)
+            runtime_env = locals().get("render_env")
+            if isinstance(runtime_env, dict):
+                for key, value in runtime_env.items():
+                    normalized_key = str(key).lower()
+                    if any(marker in normalized_key for marker in (
+                        "secret", "token", "password", "api_key", "apikey",
+                        "private_key", "database_url", "dsn", "credential",
+                    )):
+                        secret_values.append(value)
             safe_error = _redact_error_message(str(exc), secret_values)
             operation = state.get("resource_operations", {}).get(state.get("step"))
             if isinstance(operation, dict) and operation.get("status") in {"intent", "reconciling"}:
