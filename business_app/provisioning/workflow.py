@@ -27,6 +27,23 @@ def _utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _redact_error_message(message, secret_values=()):
+    """Remove credentials and connection strings before persisting provider errors."""
+    import re
+
+    safe = str(message or "")
+    # Redact recognizable credential forms even when the exact value is unavailable.
+    safe = re.sub(r"(?i)(?:authorization\s*:\s*)?Bearer\s+[A-Za-z0-9._~+/-]+=*", "[CREDENTIAL REDACTED]", safe)
+    safe = re.sub(r"(?i)postgres(?:ql)?://[^\s'\"<>]+", "[DATABASE CONNECTION REDACTED]", safe)
+    safe = re.sub(
+        r"(?i)([?&](?:token|access_token|api[_-]?key|password|secret)=)[^&\s]+",
+        r"\1[REDACTED]", safe,
+    )
+    for value in secret_values:
+        if isinstance(value, str) and len(value) >= 4:
+            safe = safe.replace(value, "[REDACTED]")
+    return safe[:500]
+
 class WorkflowStateStore:
     """Persist secret-free workflow state in Neon when configured, else use private local files."""
 
@@ -1026,10 +1043,29 @@ class ProvisioningWorkflow:
             }
         except Exception as exc:
             # Provider adapters intentionally expose sanitized errors. Never serialize input secrets.
-            safe_error = str(exc)
-            for secret in (admin_password,):
-                if secret:
-                    safe_error = safe_error.replace(secret, "[REDACTED]")
+            secret_values = [admin_password]
+            # Include provider credentials and any runtime secrets already assembled
+            # for the service. Never persist raw exception text before redaction.
+            for name, value in os.environ.items():
+                normalized = name.lower()
+                if any(marker in normalized for marker in (
+                    "secret", "token", "password", "api_key", "apikey",
+                    "private_key", "database_url", "dsn", "credential",
+                )):
+                    secret_values.append(value)
+            database_value = locals().get("database_uri")
+            if isinstance(database_value, str):
+                secret_values.append(database_value)
+            runtime_env = locals().get("render_env")
+            if isinstance(runtime_env, dict):
+                for key, value in runtime_env.items():
+                    normalized_key = str(key).lower()
+                    if any(marker in normalized_key for marker in (
+                        "secret", "token", "password", "api_key", "apikey",
+                        "private_key", "database_url", "dsn", "credential",
+                    )):
+                        secret_values.append(value)
+            safe_error = _redact_error_message(str(exc), secret_values)
             operation = state.get("resource_operations", {}).get(state.get("step"))
             if isinstance(operation, dict) and operation.get("status") in {"intent", "reconciling"}:
                 outcome_unknown = (
