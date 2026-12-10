@@ -89,6 +89,15 @@ def _read_form_values(form):
     return values
 
 
+def _log_safe_persistence_failure(logger, _exception=None):
+    """Log a persistence failure without formatting an exception or traceback.
+
+    Provider/database exceptions can contain connection details. Deliberately
+    ignore the exception object so it cannot enter hosted application logs.
+    """
+    logger.warning("Could not persist background provisioning failure state; exception details omitted")
+
+
 def _audit_event(app, event, **details):
     """Append a minimal, secret-free local audit record; never block provisioning on log I/O."""
     allowed = {"provider", "connected", "plan_id", "business_slug", "status", "step", "reason"}
@@ -291,7 +300,7 @@ def create_provisioning_app(test_config=None):
                         })
                         store.save(workflow_id, state)
                 except Exception:
-                    app.logger.exception("Could not persist background provisioning failure state")
+                    _log_safe_persistence_failure(app.logger, exc)
                 _audit_event(
                     app, "provisioning_failure", plan_id=plan.get("plan_id"),
                     business_slug=(plan.get("business") or {}).get("slug"), reason="background_execution_failed",
