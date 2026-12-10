@@ -299,7 +299,7 @@ def create_provisioning_app(test_config=None):
                             "error": "לא ניתן לאתחל את תהליך ההקמה. בדוק חיבורי ספקים והפעל Preflight מחדש.",
                         })
                         store.save(workflow_id, state)
-                except Exception:
+                except Exception as exc:
                     _log_safe_persistence_failure(app.logger, exc)
                 _audit_event(
                     app, "provisioning_failure", plan_id=plan.get("plan_id"),
