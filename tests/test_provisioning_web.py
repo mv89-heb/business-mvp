@@ -1160,3 +1160,29 @@ def test_remote_command_key_loader_rejects_ephemeral_key_mode(monkeypatch):
     monkeypatch.delenv("STUDIO_COMMAND_PRIVATE_KEY_B64", raising=False)
     with pytest.raises(RuntimeError, match="STUDIO_COMMAND_PRIVATE_KEY_B64 is required"):
         _get_command_private_key()
+
+
+def test_background_persistence_failure_logger_omits_exception_details():
+    from business_app.provisioning_web import _log_safe_persistence_failure
+
+    class CapturingLogger:
+        def __init__(self):
+            self.messages = []
+
+        def warning(self, message):
+            self.messages.append(message)
+
+        def exception(self, message):
+            raise AssertionError("Exception logging must not be used for sensitive persistence failures")
+
+    logger = CapturingLogger()
+    secret_bearing_error = RuntimeError(
+        "database connection failed: postgresql://operator:super-secret@db.example/app"
+    )
+
+    _log_safe_persistence_failure(logger, secret_bearing_error)
+
+    assert len(logger.messages) == 1
+    assert "exception details omitted" in logger.messages[0]
+    assert "super-secret" not in logger.messages[0]
+    assert "postgresql://" not in logger.messages[0]
