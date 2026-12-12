@@ -51,3 +51,10 @@ The app creates studio_command_inbox idempotently. It records GitHub issue numbe
 - Command age is limited to 24 hours.
 - No secrets or decrypted payloads are written to GitHub Actions logs.
 - Commands cannot approve proposals, activate businesses or send Make webhooks.
+
+
+## חלון זמן של מעטפת פקודה
+
+בעת פענוח מעטפת v2, זמן `issuedAt` חייב לכלול אזור זמן. המערכת דוחה מעטפות שזמן יצירתן נמצא יותר מ־5 דקות בעתיד או יותר מ־24 שעות בעבר. בדיקת הזמן מתבצעת לאחר אימות AES-GCM של המטא־נתונים, ולכן שינוי של `issuedAt` ללא הצפנה מחדש נכשל גם באימות התג.
+
+בדיקות Regression מכסות כעת במפורש גם מעטפה שפגה לפני יותר מ־24 שעות וגם מעטפה שתוארכה ביותר מ־5 דקות לעתיד. החלון אינו מחליף מניעת Replay: זיהוי פקודה/Issue ייחודי ב־Neon נשאר שכבת ההגנה הנפרדת מפני עיבוד חוזר.
