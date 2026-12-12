@@ -314,21 +314,18 @@ def test_render_public_command_key_endpoint_is_public_and_returns_key_id():
 
 
 
-@pytest.mark.parametrize("issued_at", [
-    __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-    - __import__("datetime").timedelta(hours=24, minutes=1),
-    __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-    + __import__("datetime").timedelta(minutes=6),
-])
-def test_command_envelope_rejects_expired_or_far_future_timestamp(monkeypatch, issued_at):
+@pytest.mark.parametrize("delta_seconds", [-86460, 360])
+def test_command_envelope_rejects_expired_or_far_future_timestamp(monkeypatch, delta_seconds):
     import base64
     import pytest
+    from datetime import datetime, timedelta, timezone
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
     from business_app.provisioning.business_studio import (
         _command_public_key_pem, decrypt_github_command, encrypt_github_command,
     )
 
+    issued_at = datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)
     render_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     private = render_key.private_bytes(
         serialization.Encoding.PEM,
