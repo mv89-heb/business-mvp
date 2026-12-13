@@ -311,3 +311,38 @@ def test_render_public_command_key_endpoint_is_public_and_returns_key_id():
     assert response.status_code==200
     assert response.json["keyId"]
     assert response.json["publicKey"].startswith("-----BEGIN PUBLIC KEY-----")
+
+
+
+@pytest.mark.parametrize("delta_seconds", [-86460, 360])
+def test_command_envelope_rejects_expired_or_far_future_timestamp(monkeypatch, delta_seconds):
+    import base64
+    import pytest
+    from datetime import datetime, timedelta, timezone
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from business_app.provisioning.business_studio import (
+        _command_public_key_pem, decrypt_github_command, encrypt_github_command,
+    )
+
+    issued_at = datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)
+    render_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private = render_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    monkeypatch.setenv("STUDIO_COMMAND_PRIVATE_KEY_B64", base64.b64encode(private).decode())
+    response_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    response_public = response_key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode("ascii")
+    envelope = encrypt_github_command(
+        {"type": "get_businesses", "payload": {}},
+        _command_public_key_pem(render_key),
+        response_public,
+        issued_at=issued_at.isoformat(),
+    )
+
+    with pytest.raises(ValueError, match="expired"):
+        decrypt_github_command(envelope)
