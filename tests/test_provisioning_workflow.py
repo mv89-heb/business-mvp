@@ -1015,3 +1015,31 @@ def test_execute_claim_is_scoped_to_business_slug_not_ephemeral_plan_id():
 
     assert result == "executed"
     assert claims == ["customer-acme"]
+
+
+
+@pytest.mark.parametrize("provider_name", ["github", "neon", "render"])
+def test_customer_owned_execution_rejects_provider_connection_scoped_to_another_customer(
+    tmp_path, monkeypatch, provider_name
+):
+    workflow, github = make_workflow(tmp_path, monkeypatch)
+    _mark_customer_owned_adapters(workflow)
+    provider = getattr(workflow, provider_name)
+    provider._business_studio_customer_id = "different-customer"
+    plan = make_plan()
+    plan["ownership_mode"] = "customer_owned"
+
+    with pytest.raises(
+        ProviderError,
+        match=f"verified {provider_name.title()} connection for this exact customer",
+    ):
+        workflow.run(
+            plan,
+            github_owner="developer",
+            admin_password="a-very-long-test-password",
+            approval="CREATE",
+            neon_free_tier_verified=True,
+        )
+
+    assert github.published is False
+    assert github.ensure_calls == 0
