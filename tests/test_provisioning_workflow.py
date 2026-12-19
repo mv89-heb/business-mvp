@@ -1031,7 +1031,7 @@ def test_customer_owned_execution_rejects_provider_connection_scoped_to_another_
 
     with pytest.raises(
         ProviderError,
-        match=f"verified {provider_name.title()} connection for this exact customer",
+        match=f"verified {dict(github='GitHub', neon='Neon', render='Render')[provider_name]} connection for this exact customer",
     ):
         workflow.run(
             plan,
