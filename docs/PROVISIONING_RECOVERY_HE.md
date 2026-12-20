@@ -76,3 +76,8 @@
 Provider exceptions are treated as untrusted text. Before an error is saved in workflow state, the workflow redacts the in-memory admin password, runtime DATABASE_URL, values assembled for Render, and environment values whose names indicate secrets, tokens, passwords, API keys, private keys, credentials, or DSNs. It also redacts recognizable Bearer credentials, PostgreSQL connection strings, and sensitive query parameters, then caps the stored message length.
 
 This is defense-in-depth, not a guarantee that arbitrary provider error text can never contain a secret. Provider adapters should continue returning sanitized, structured error codes; raw request headers, response bodies, and secret values must never be added to audit details.
+
+
+## Regression: customer-owned provider scope isolation
+
+The workflow must not reuse developer credentials or a connection verified for a different customer. Before any provider call, all three adapters (GitHub, Neon, Render) must carry the exact current business slug as their verified customer scope. A regression test parameterizes a mismatched GitHub, Neon, or Render connection and asserts that execution fails closed before repository creation. These are mocked unit tests; they do not create provider resources or prove the configuration of live accounts.
