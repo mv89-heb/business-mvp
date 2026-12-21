@@ -81,3 +81,7 @@ This is defense-in-depth, not a guarantee that arbitrary provider error text can
 ## Regression: customer-owned provider scope isolation
 
 The workflow must not reuse developer credentials or a connection verified for a different customer. Before any provider call, all three adapters (GitHub, Neon, Render) must carry the exact current business slug as their verified customer scope. A regression test parameterizes a mismatched GitHub, Neon, or Render connection and asserts that execution fails closed before repository creation. These are mocked unit tests; they do not create provider resources or prove the configuration of live accounts.
+
+## Regression: business-level isolation of execution claims
+
+The execution claim is keyed by the normalized, stable business slug—not by an ephemeral plan or workflow identifier. Two plans for the same business therefore contend for the same claim, while two different business slugs can execute concurrently. The local-store regression test holds one business claim while acquiring a second business claim, then verifies both claims can be reacquired after release. This test does not contact GitHub, Neon, or Render and creates no cloud resources.
