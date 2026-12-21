@@ -1043,3 +1043,19 @@ def test_customer_owned_execution_rejects_provider_connection_scoped_to_another_
 
     assert github.published is False
     assert github.ensure_calls == 0
+
+
+def test_workflow_state_store_allows_distinct_business_slug_claims_to_overlap(tmp_path):
+    store_a = WorkflowStateStore(tmp_path / "shared-state")
+    store_b = WorkflowStateStore(tmp_path / "shared-state")
+
+    # Different businesses must not block each other while both workflows run.
+    with store_a.claim("customer-acme"):
+        with store_b.claim("customer-contoso"):
+            pass
+
+    # Both business claims must be available again after release.
+    with store_a.claim("customer-acme"):
+        pass
+    with store_b.claim("customer-contoso"):
+        pass
