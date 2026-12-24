@@ -85,3 +85,15 @@ The workflow must not reuse developer credentials or a connection verified for a
 ## Regression: business-level isolation of execution claims
 
 The execution claim is keyed by the normalized, stable business slug—not by an ephemeral plan or workflow identifier. Two plans for the same business therefore contend for the same claim, while two different business slugs can execute concurrently. The local-store regression test holds one business claim while acquiring a second business claim, then verifies both claims can be reacquired after release. This test does not contact GitHub, Neon, or Render and creates no cloud resources.
+
+
+## Regression: strict Neon zero-cost attestation type
+
+The current Execute gate accepts only the literal Python boolean `True` for
+`neon_free_tier_verified`; truthy substitutes such as `1`, `"true"`,
+`"verified"`, lists, and objects must fail closed before any provider write.
+This is a type-safety regression only. The boolean remains a developer-supplied
+manual attestation and is **not** independent evidence from Neon that the
+account, organization, quota, or selected configuration is free. The wizard
+must continue to label the eligibility as manually verified and must not claim
+provider-verified zero cost. These tests use mocks and create no cloud resources.

@@ -1059,3 +1059,23 @@ def test_workflow_state_store_allows_distinct_business_slug_claims_to_overlap(tm
         pass
     with store_b.claim("customer-contoso"):
         pass
+
+
+@pytest.mark.parametrize("untrusted_value", [1, "true", "verified", [], {}])
+def test_workflow_rejects_truthy_non_boolean_neon_zero_cost_attestation(
+    tmp_path, monkeypatch, untrusted_value
+):
+    """Only the literal boolean True may pass the current manual attestation gate."""
+    workflow, github = make_workflow(tmp_path, monkeypatch)
+
+    with pytest.raises(ProviderError, match="zero-cost/free-tier eligibility"):
+        workflow.run(
+            make_plan(),
+            github_owner="developer",
+            admin_password="a-very-long-test-password",
+            approval="CREATE",
+            neon_free_tier_verified=untrusted_value,
+        )
+
+    assert github.ensure_calls == 0
+    assert github.published is False
