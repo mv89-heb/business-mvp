@@ -81,3 +81,24 @@ def test_fingerprint_is_sha256_hex():
     fingerprint = plan_fingerprint(make_plan())
     assert len(fingerprint) == 64
     int(fingerprint, 16)
+
+
+def test_boolean_plan_version_is_not_accepted_as_integer_version():
+    plan = make_plan()
+    plan["plan_version"] = True
+    with pytest.raises(CanonicalPlanError, match="Unsupported provisioning plan version"):
+        plan_fingerprint(plan)
+
+
+def test_non_string_provider_identifier_fails_closed():
+    plan = make_plan()
+    plan["infrastructure"]["resources"][0]["provider"] = []
+    with pytest.raises(CanonicalPlanError, match="supported provider"):
+        plan_fingerprint(plan)
+
+
+def test_non_boolean_cost_flags_fail_closed():
+    plan = make_plan()
+    plan["cost_policy"]["paid_resources_allowed"] = 0
+    with pytest.raises(CanonicalPlanError, match="must be booleans"):
+        plan_fingerprint(plan)
