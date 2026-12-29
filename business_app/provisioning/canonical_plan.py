@@ -61,7 +61,7 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
     """
     if not isinstance(plan, Mapping):
         raise CanonicalPlanError("Plan must be an object")
-    if plan.get("plan_version") != 1:
+    if type(plan.get("plan_version")) is not int or plan.get("plan_version") != 1:
         raise CanonicalPlanError("Unsupported provisioning plan version")
 
     business = _require_mapping(plan.get("business"), "business", _BUSINESS_KEYS)
@@ -91,7 +91,7 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
     for resource in resources:
         item = _require_mapping(resource, "resource", _RESOURCE_KEYS)
         provider = item.get("provider")
-        if provider not in _EXPECTED_PROVIDERS or provider in seen_providers:
+        if not isinstance(provider, str) or provider not in _EXPECTED_PROVIDERS or provider in seen_providers:
             raise CanonicalPlanError("Resources must contain each supported provider exactly once")
         seen_providers.add(provider)
         for required in ("kind", "name", "idempotency_key"):
@@ -105,6 +105,10 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
     cost = _require_mapping(plan.get("cost_policy"), "cost_policy", _COST_KEYS)
     if not _COST_REQUIRED_KEYS.issubset(cost):
         raise CanonicalPlanError("cost_policy is missing required fields")
+    if not isinstance(cost["requested_render_plan"], str):
+        raise CanonicalPlanError("cost_policy.requested_render_plan must be text")
+    if type(cost["paid_resources_allowed"]) is not bool or type(cost["live_price_check_required"]) is not bool:
+        raise CanonicalPlanError("cost_policy flags must be booleans")
     # The explanatory note is deliberately excluded; policy values are included.
     cost_policy = {key: cost[key] for key in sorted(_COST_REQUIRED_KEYS)}
 
