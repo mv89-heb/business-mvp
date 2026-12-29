@@ -102,3 +102,10 @@ def test_non_boolean_cost_flags_fail_closed():
     plan["cost_policy"]["paid_resources_allowed"] = 0
     with pytest.raises(CanonicalPlanError, match="must be booleans"):
         plan_fingerprint(plan)
+
+
+def test_resource_runtime_status_does_not_change_fingerprint():
+    plan = make_plan()
+    changed = copy.deepcopy(plan)
+    changed["infrastructure"]["resources"][0]["status"] = "created"
+    assert plan_fingerprint(plan) == plan_fingerprint(changed)
