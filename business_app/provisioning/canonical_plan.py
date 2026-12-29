@@ -14,7 +14,8 @@ FINGERPRINT_SCHEMA_VERSION = 1
 _BUSINESS_KEYS = {"name", "slug", "category", "category_label", "tagline", "contact", "branding", "services"}
 _CONTACT_KEYS = {"phone_display", "phone_href", "whatsapp_number_display", "whatsapp_url", "address", "service_area"}
 _BRANDING_KEYS = {"primary_color", "accent_color", "font_family"}
-_COST_KEYS = {"requested_render_plan", "paid_resources_allowed", "live_price_check_required"}
+_COST_KEYS = {"requested_render_plan", "paid_resources_allowed", "live_price_check_required", "note"}
+_COST_REQUIRED_KEYS = {"requested_render_plan", "paid_resources_allowed", "live_price_check_required"}
 _RESOURCE_KEYS = {"provider", "kind", "name", "visibility", "region", "plan", "idempotency_key"}
 _EXPECTED_PROVIDERS = {"github", "neon", "render"}
 
@@ -26,8 +27,7 @@ class CanonicalPlanError(ValueError):
 def _require_mapping(value: Any, label: str, allowed: set[str]) -> dict:
     if not isinstance(value, Mapping):
         raise CanonicalPlanError(f"{label} must be an object")
-    keys = set(value)
-    unknown = keys - allowed
+    unknown = set(value) - allowed
     if unknown:
         raise CanonicalPlanError(f"{label} contains unsupported fields")
     if any(not isinstance(key, str) for key in value):
@@ -40,7 +40,6 @@ def _json_value(value: Any, label: str) -> Any:
     if value is None or isinstance(value, (str, bool, int)):
         return value
     if isinstance(value, float):
-        # NaN and infinities are not valid canonical JSON values.
         if value != value or value in (float("inf"), float("-inf")):
             raise CanonicalPlanError(f"{label} contains a non-finite number")
         return value
@@ -69,7 +68,6 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
     for required in ("name", "slug", "category", "contact", "branding", "services"):
         if required not in business:
             raise CanonicalPlanError(f"business is missing {required}")
-
     contact = _require_mapping(business["contact"], "business.contact", _CONTACT_KEYS)
     branding = _require_mapping(business["branding"], "business.branding", _BRANDING_KEYS)
     if not isinstance(business["services"], list):
@@ -105,9 +103,10 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
     normalized_resources.sort(key=lambda item: item["provider"])
 
     cost = _require_mapping(plan.get("cost_policy"), "cost_policy", _COST_KEYS)
-    for required in _COST_KEYS:
-        if required not in cost:
-            raise CanonicalPlanError(f"cost_policy is missing {required}")
+    if not _COST_REQUIRED_KEYS.issubset(cost):
+        raise CanonicalPlanError("cost_policy is missing required fields")
+    # The explanatory note is deliberately excluded; policy values are included.
+    cost_policy = {key: cost[key] for key in sorted(_COST_REQUIRED_KEYS)}
 
     payload = {
         "fingerprint_schema_version": FINGERPRINT_SCHEMA_VERSION,
@@ -127,13 +126,13 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
         "modules": modules,
         "region": infrastructure.get("region"),
         "resources": normalized_resources,
-        "cost_policy": cost,
+        "cost_policy": cost_policy,
     }
     return _json_value(payload, "plan")
 
 
 def canonical_plan_json(plan: Mapping[str, Any]) -> str:
-    """Serialize a plan payload as deterministic UTF-8-compatible JSON text."""
+    """Serialize a plan payload as deterministic JSON text."""
     return json.dumps(
         canonical_plan_payload(plan),
         ensure_ascii=False,
@@ -145,5 +144,4 @@ def canonical_plan_json(plan: Mapping[str, Any]) -> str:
 
 def plan_fingerprint(plan: Mapping[str, Any]) -> str:
     """Return the lowercase SHA-256 hex digest of the canonical plan payload."""
-    encoded = canonical_plan_json(plan).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    return hashlib.sha256(canonical_plan_json(plan).encode("utf-8")).hexdigest()
