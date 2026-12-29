@@ -16,7 +16,7 @@ _CONTACT_KEYS = {"phone_display", "phone_href", "whatsapp_number_display", "what
 _BRANDING_KEYS = {"primary_color", "accent_color", "font_family"}
 _COST_KEYS = {"requested_render_plan", "paid_resources_allowed", "live_price_check_required", "note"}
 _COST_REQUIRED_KEYS = {"requested_render_plan", "paid_resources_allowed", "live_price_check_required"}
-_RESOURCE_KEYS = {"provider", "kind", "name", "visibility", "region", "plan", "idempotency_key"}
+_RESOURCE_KEYS = {"provider", "kind", "name", "visibility", "region", "plan", "status", "idempotency_key"}
 _EXPECTED_PROVIDERS = {"github", "neon", "render"}
 
 
@@ -97,7 +97,7 @@ def canonical_plan_payload(plan: Mapping[str, Any]) -> dict:
         for required in ("kind", "name", "idempotency_key"):
             if not isinstance(item.get(required), str) or not item[required]:
                 raise CanonicalPlanError(f"resource.{required} is required")
-        normalized_resources.append(item)
+        normalized_resources.append({key: value for key, value in item.items() if key != "status"})
     if seen_providers != _EXPECTED_PROVIDERS:
         raise CanonicalPlanError("Plan must define GitHub, Neon and Render resources")
     normalized_resources.sort(key=lambda item: item["provider"])
