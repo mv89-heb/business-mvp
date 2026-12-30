@@ -65,7 +65,7 @@ def test_unknown_identity_field_fails_closed():
 def test_missing_provider_resource_fails_closed():
     plan = make_plan()
     plan["infrastructure"]["resources"].pop()
-    with pytest.raises(CanonicalPlanError, match="each supported provider"):
+    with pytest.raises(CanonicalPlanError, match="Plan must define GitHub, Neon and Render resources"):
         plan_fingerprint(plan)
 
 
